@@ -1,0 +1,146 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ form_title }} | FloodGuard{% endblock %}
+
+{% block page_heading %}Citizen Management{% endblock %}
+
+{% block content %}
+
+<div class="welcome-section">
+    <div>
+        <h2>{{ form_title }}</h2>
+        <p>Enter the citizen's information below.</p>
+    </div>
+
+    <a href="{{ url_for('citizens') }}" class="secondary-button">
+        ← Back to Citizens
+    </a>
+</div>
+
+
+<div class="panel form-panel">
+
+    <form method="POST">
+
+        <div class="form-grid">
+
+            <div class="form-group">
+                <label for="full_name">Full Name *</label>
+
+                <input
+                    type="text"
+                    id="full_name"
+                    name="full_name"
+                    placeholder="Enter full name"
+                    value="{{ citizen.full_name if citizen else '' }}"
+                    maxlength="100"
+                    required
+                >
+            </div>
+
+
+            <div class="form-group">
+                <label for="phone_number">Phone Number *</label>
+
+                <input
+                    type="tel"
+                    id="phone_number"
+                    name="phone_number"
+                    placeholder="Enter phone number"
+                    value="{{ citizen.phone_number if citizen else '' }}"
+                    maxlength="20"
+                    required
+                >
+            </div>
+
+
+            <div class="form-group">
+                <label for="email">Email Address</label>
+
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    placeholder="Enter email address"
+                    value="{{ citizen.email if citizen and citizen.email else '' }}"
+                    maxlength="150"
+                >
+            </div>
+
+
+            <div class="form-group">
+                <label for="gender">Gender</label>
+
+                <select id="gender" name="gender">
+                    <option value="">Select gender</option>
+
+                    <option value="Male"
+                        {% if citizen and citizen.gender == 'Male' %}selected{% endif %}>
+                        Male
+                    </option>
+
+                    <option value="Female"
+                        {% if citizen and citizen.gender == 'Female' %}selected{% endif %}>
+                        Female
+                    </option>
+
+                    <option value="Other"
+                        {% if citizen and citizen.gender == 'Other' %}selected{% endif %}>
+                        Other
+                    </option>
+                </select>
+            </div>
+
+
+            {% if citizen %}
+
+            <div class="form-group">
+                <label for="status">Account Status</label>
+
+                <select id="status" name="status">
+
+                    <option value="Active"
+                        {% if citizen.status == 'Active' %}selected{% endif %}>
+                        Active
+                    </option>
+
+                    <option value="Inactive"
+                        {% if citizen.status == 'Inactive' %}selected{% endif %}>
+                        Inactive
+                    </option>
+
+                </select>
+            </div>
+
+            {% endif %}
+
+        </div>
+
+
+        <div class="form-note">
+            Fields marked with * are required.
+        </div>
+
+
+        <div class="form-actions">
+
+            <a href="{{ url_for('citizens') }}" class="secondary-button">
+                Cancel
+            </a>
+
+            <button type="submit" class="primary-button">
+                {% if citizen %}
+                    Save Changes
+                {% else %}
+                    Register Citizen
+                {% endif %}
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

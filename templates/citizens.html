@@ -1,0 +1,153 @@
+
+{% extends "base.html" %}
+
+{% block title %}Citizens | Flood Risk Early Warning System{% endblock %}
+
+{% block page_heading %}Citizen Management{% endblock %}
+
+{% block content %}
+
+<div class="welcome-section">
+    <div>
+        <h2>Registered Citizens</h2>
+        <p>Manage citizens registered to receive flood-related alerts.</p>
+    </div>
+
+    <a href="{{ url_for('add_citizen') }}" class="primary-button">
+        + Register Citizen
+    </a>
+</div>
+
+
+<div class="citizen-summary">
+    <div>
+        <span>Total Records</span>
+        <strong>{{ citizens|length }}</strong>
+    </div>
+
+    <div>
+        <span>Active Accounts</span>
+        <strong>{{ citizens|selectattr('status', 'equalto', 'Active')|list|length }}</strong>
+    </div>
+
+    <div>
+        <span>Inactive Accounts</span>
+        <strong>{{ citizens|selectattr('status', 'equalto', 'Inactive')|list|length }}</strong>
+    </div>
+</div>
+
+
+<div class="panel citizen-table-panel">
+
+    <div class="citizen-toolbar">
+
+        <div>
+            <h3>Citizen Records</h3>
+            <p>Search and manage registered citizens.</p>
+        </div>
+
+        <form method="GET" action="{{ url_for('citizens') }}" class="search-form">
+            <input
+                type="text"
+                name="search"
+                placeholder="Search name, phone or email..."
+                value="{{ search }}"
+            >
+
+            <button type="submit" class="search-button">Search</button>
+
+            {% if search %}
+                <a href="{{ url_for('citizens') }}" class="clear-search">Clear</a>
+            {% endif %}
+        </form>
+
+    </div>
+
+
+    <div class="table-wrapper">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Full Name</th>
+                    <th>Phone Number</th>
+                    <th>Email</th>
+                    <th>Gender</th>
+                    <th>Registered On</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for citizen in citizens %}
+
+                <tr>
+                    <td>#{{ citizen.citizen_id }}</td>
+
+                    <td><strong>{{ citizen.full_name }}</strong></td>
+
+                    <td>{{ citizen.phone_number }}</td>
+
+                    <td>{{ citizen.email or "-" }}</td>
+
+                    <td>{{ citizen.gender or "-" }}</td>
+
+                    <td>
+                        {{ citizen.registration_date.strftime("%d %b %Y") if citizen.registration_date else "-" }}
+                    </td>
+
+                    <td>
+                        <span class="status-badge {{ citizen.status|lower }}">
+                            {{ citizen.status }}
+                        </span>
+                    </td>
+
+                    <td>
+                        <div class="action-buttons">
+
+                            <a
+                                href="{{ url_for('edit_citizen', citizen_id=citizen.citizen_id) }}"
+                                class="edit-button">
+                                Edit
+                            </a>
+
+                            {% if citizen.status == 'Active' %}
+
+                            <form
+                                method="POST"
+                                action="{{ url_for('deactivate_citizen', citizen_id=citizen.citizen_id) }}"
+                                onsubmit="return confirm('Are you sure you want to deactivate this citizen?');">
+
+                                <button type="submit" class="deactivate-button">
+                                    Deactivate
+                                </button>
+
+                            </form>
+
+                            {% endif %}
+
+                        </div>
+                    </td>
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="8" class="empty-state">
+                        No citizen records found.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}
