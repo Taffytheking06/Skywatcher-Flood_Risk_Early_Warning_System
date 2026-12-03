@@ -1,0 +1,233 @@
+
+{% extends "base.html" %}
+
+{% block title %}Dashboard | Flood Risk Early Warning System{% endblock %}
+
+{% block content %}
+
+<div class="welcome-section">
+    <div>
+        <h2>Welcome to the Dashboard</h2>
+        <p>Monitor registered citizens, locations and flood alerts.</p>
+    </div>
+
+    <div class="date-label">
+        SYSTEM OVERVIEW
+    </div>
+</div>
+
+
+<!-- Statistics Cards -->
+
+<div class="stats-grid">
+
+    <div class="stat-card">
+        <div class="stat-icon blue">👥</div>
+        <div>
+            <p>Registered Citizens</p>
+            <h2>{{ total_citizens }}</h2>
+            <small>Citizens in database</small>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon purple">📍</div>
+        <div>
+            <p>Monitored Locations</p>
+            <h2>{{ total_locations }}</h2>
+            <small>Registered geographical areas</small>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon orange">⚠</div>
+        <div>
+            <p>Total Flood Alerts</p>
+            <h2>{{ total_alerts }}</h2>
+            <small>Alerts recorded in database</small>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon red">🚨</div>
+        <div>
+            <p>Critical Alerts</p>
+            <h2>{{ critical_alerts }}</h2>
+            <small>Alerts classified as critical</small>
+        </div>
+    </div>
+
+</div>
+
+
+<!-- Risk Summary -->
+
+<div class="section-heading">
+    <div>
+        <h2>Flood Risk Overview</h2>
+        <p>Distribution of recorded flood alerts by risk level.</p>
+    </div>
+</div>
+
+
+<div class="content-grid">
+
+    <div class="panel chart-panel">
+        <h3>Risk Distribution</h3>
+
+        <div class="chart-container">
+            <canvas id="riskChart"></canvas>
+        </div>
+    </div>
+
+
+    <div class="panel risk-panel">
+        <h3>Risk Classification</h3>
+
+        <div class="risk-item">
+            <span class="risk-indicator low"></span>
+            <span>Low Risk</span>
+            <strong>{{ risk_distribution["Low"] }}</strong>
+        </div>
+
+        <div class="risk-item">
+            <span class="risk-indicator moderate"></span>
+            <span>Moderate Risk</span>
+            <strong>{{ risk_distribution["Moderate"] }}</strong>
+        </div>
+
+        <div class="risk-item">
+            <span class="risk-indicator high"></span>
+            <span>High Risk</span>
+            <strong>{{ risk_distribution["High"] }}</strong>
+        </div>
+
+        <div class="risk-item">
+            <span class="risk-indicator critical"></span>
+            <span>Critical Risk</span>
+            <strong>{{ risk_distribution["Critical"] }}</strong>
+        </div>
+
+        <div class="high-risk-summary">
+            <span>High and Critical Alerts</span>
+            <strong>{{ high_alerts + critical_alerts }}</strong>
+        </div>
+    </div>
+
+</div>
+
+
+<!-- Recent Alerts -->
+
+<div class="section-heading">
+    <div>
+        <h2>Recent Flood Alerts</h2>
+        <p>Latest alert records retrieved from the database.</p>
+    </div>
+</div>
+
+
+<div class="panel table-panel">
+
+    <div class="table-wrapper">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Alert ID</th>
+                    <th>Location</th>
+                    <th>Area</th>
+                    <th>Risk Level</th>
+                    <th>Alert Message</th>
+                    <th>Date Created</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for alert in recent_alerts %}
+
+                <tr>
+                    <td>#{{ alert.alert_id }}</td>
+
+                    <td>
+                        {{ alert.city_or_village or alert.district }},
+                        {{ alert.state }}
+                    </td>
+
+                    <td>{{ alert.area_name or "-" }}</td>
+
+                    <td>
+                        <span class="risk-badge {{ alert.risk_level|lower }}">
+                            {{ alert.risk_level }}
+                        </span>
+                    </td>
+
+                    <td class="message-cell">
+                        {{ alert.alert_message or "No message recorded" }}
+                    </td>
+
+                    <td>
+                        {{ alert.created_at.strftime("%d %b %Y") if alert.created_at else "-" }}
+                    </td>
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="6" class="empty-state">
+                        No flood alerts have been recorded yet.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+        </table>
+
+    </div>
+
+</div>
+
+
+<!-- Chart.js -->
+
+<script>
+const riskData = {
+    labels: ["Low", "Moderate", "High", "Critical"],
+
+    datasets: [{
+        label: "Number of Alerts",
+        data: [
+            {{ risk_distribution["Low"] }},
+            {{ risk_distribution["Moderate"] }},
+            {{ risk_distribution["High"] }},
+            {{ risk_distribution["Critical"] }}
+        ],
+        backgroundColor: [
+            "#22c55e",
+            "#eab308",
+            "#f97316",
+            "#ef4444"
+        ],
+        borderWidth: 0
+    }]
+};
+
+new Chart(document.getElementById("riskChart"), {
+    type: "doughnut",
+    data: riskData,
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: "bottom"
+            }
+        },
+        cutout: "65%"
+    }
+});
+</script>
+
+{% endblock %}
