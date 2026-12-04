@@ -1,4 +1,5 @@
-
+import math
+from flood_prediction import predict_flood_risk
 import os
 from decimal import Decimal, InvalidOperation
 
@@ -1319,6 +1320,226 @@ def add_message():
 
     finally:
         connection.close()
+
+
+
+
+# ==========================================
+# FLOOD RISK PREDICTION
+# ==========================================
+
+@app.route("/predict", methods=["GET", "POST"])
+def predict_flood():
+
+    connection = get_db_connection()
+
+    if connection is None:
+        flash("Could not connect to the database.", "error")
+        return redirect(url_for("dashboard"))
+
+    try:
+        cursor = connection.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor
+        )
+
+        # GET: Display the prediction form
+        if request.method == "GET":
+
+            cursor.execute("""
+                SELECT location_id, state, district,
+                       city_or_village, area_name
+                FROM Locations
+                ORDER BY state, district
+            """)
+
+            locations = cursor.fetchall()
+
+            return render_template(
+                "prediction.html",
+                locations=locations
+            )
+
+        # POST: Process environmental measurements
+
+        location_id = request.form.get("location_id")
+
+        if not location_id or not location_id.isdigit():
+            flash("Please select a valid location.", "error")
+            return redirect(url_for("predict_flood"))
+
+        location_id = int(location_id)
+
+        # Validate that the selected location exists
+        cursor.execute("""
+            SELECT *
+            FROM Locations
+            WHERE location_id = %s
+        """, (location_id,))
+
+        location = cursor.fetchone()
+
+        if not location:
+            flash("Selected location was not found.", "error")
+            return redirect(url_for("predict_flood"))
+
+        # Read and validate measurements
+        fields = {
+            "rainfall_3h_mm": (0, 1000),
+            "rainfall_24h_mm": (0, 1000),
+            "river_level_m": (0, 100),
+            "soil_moisture_pct": (0, 100),
+            "temperature_c": (-50, 70),
+            "humidity_pct": (0, 100)
+        }
+
+        measurements = {}
+
+        for field, limits in fields.items():
+
+            raw_value = request.form.get(field, "").strip()
+
+            try:
+                value = float(raw_value)
+            except (ValueError, TypeError):
+                raise ValueError(
+                    f"Please enter a valid value for {field}."
+                )
+
+            if not math.isfinite(value):
+                raise ValueError(
+                    f"Invalid value for {field}."
+                )
+
+            if not limits[0] <= value <= limits[1]:
+                raise ValueError(
+                    f"{field} is outside the allowed range."
+                )
+
+            measurements[field] = value
+
+        if (
+            measurements["rainfall_3h_mm"]
+            > measurements["rainfall_24h_mm"]
+        ):
+            raise ValueError(
+                "Three-hour rainfall cannot exceed "
+                "24-hour rainfall."
+            )
+
+        # Run the trained Random Forest model
+        result = predict_flood_risk(
+            **measurements
+        )
+
+        risk_level = result["risk_level"]
+        confidence = result["confidence"]
+
+        # Save environmental readings
+        cursor.execute("""
+            INSERT INTO Environmental_Readings (
+                location_id,
+                rainfall_3h_mm,
+                rainfall_24h_mm,
+                river_level_m,
+                soil_moisture_pct,
+                temperature_c,
+                humidity_pct
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING reading_id
+        """, (
+            location_id,
+            measurements["rainfall_3h_mm"],
+            measurements["rainfall_24h_mm"],
+            measurements["river_level_m"],
+            measurements["soil_moisture_pct"],
+            measurements["temperature_c"],
+            measurements["humidity_pct"]
+        ))
+
+        reading = cursor.fetchone()
+        reading_id = reading["reading_id"]
+
+        # Save the machine learning prediction
+        cursor.execute("""
+            INSERT INTO Flood_Predictions (
+                reading_id,
+                predicted_risk,
+                confidence,
+                model_version
+            )
+            VALUES (%s, %s, %s, %s)
+        """, (
+            reading_id,
+            risk_level,
+            confidence,
+            "Random Forest Classifier"
+        ))
+
+        # Generate an alert for High or Critical predictions
+        alert_created = False
+
+        if risk_level in ["High", "Critical"]:
+
+            alert_message = (
+                f"{risk_level} flood risk detected at "
+                f"{location['district']}, "
+                f"{location['state']}. "
+                f"Please monitor local conditions "
+                f"and follow official safety guidance."
+            )
+
+            cursor.execute("""
+                INSERT INTO Alerts (
+                    location_id,
+                    risk_level,
+                    alert_message
+                )
+                VALUES (%s, %s, %s)
+            """, (
+                location_id,
+                risk_level,
+                alert_message
+            ))
+
+            alert_created = True
+
+        # Commit all database changes
+        connection.commit()
+
+        return render_template(
+            "prediction_result.html",
+            result=result,
+            measurements=measurements,
+            location=location,
+            reading_id=reading_id,
+            alert_created=alert_created
+        )
+
+    except ValueError as error:
+
+        connection.rollback()
+        flash(str(error), "error")
+
+        return redirect(url_for("predict_flood"))
+
+    except Exception as error:
+
+        connection.rollback()
+
+        print("PREDICTION ERROR:", repr(error))
+
+        flash(
+            "An error occurred while generating the prediction.",
+            "error"
+        )
+
+        return redirect(url_for("predict_flood"))
+
+    finally:
+        connection.close()
+
+
 
 
 if __name__ == "__main__":

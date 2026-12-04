@@ -1,0 +1,143 @@
+
+{% extends "base.html" %}
+
+{% block title %}Prediction Results{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1>Flood Prediction Results</h1>
+        <p>Environmental analysis and machine learning prediction.</p>
+    </div>
+
+    <a href="{{ url_for('predict_flood') }}" class="btn btn-primary">
+        New Prediction
+    </a>
+</div>
+
+<div class="form-container">
+
+    <div class="form-section">
+        <h3>Prediction Summary</h3>
+
+        <div class="form-grid">
+
+            <div class="form-group">
+                <label>Location</label>
+                <p>
+                    {{ location.district }},
+                    {{ location.state }}
+                </p>
+            </div>
+
+            <div class="form-group">
+                <label>Predicted Flood Risk</label>
+
+                <h2 class="
+                    {% if result.risk_level == 'Critical' %}
+                        risk-critical
+                    {% elif result.risk_level == 'High' %}
+                        risk-high
+                    {% elif result.risk_level == 'Moderate' %}
+                        risk-moderate
+                    {% else %}
+                        risk-low
+                    {% endif %}
+                ">
+                    {{ result.risk_level }}
+                </h2>
+            </div>
+
+            <div class="form-group">
+                <label>Model Confidence</label>
+                <h2>{{ result.confidence }}%</h2>
+            </div>
+
+            <div class="form-group">
+                <label>Environmental Reading ID</label>
+                <p>#{{ reading_id }}</p>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="form-section">
+        <h3>Environmental Measurements</h3>
+
+        <div class="form-grid">
+
+            <div class="form-group">
+                <label>Rainfall (3 Hours)</label>
+                <p>{{ measurements.rainfall_3h_mm }} mm</p>
+            </div>
+
+            <div class="form-group">
+                <label>Rainfall (24 Hours)</label>
+                <p>{{ measurements.rainfall_24h_mm }} mm</p>
+            </div>
+
+            <div class="form-group">
+                <label>River Level</label>
+                <p>{{ measurements.river_level_m }} m</p>
+            </div>
+
+            <div class="form-group">
+                <label>Soil Moisture</label>
+                <p>{{ measurements.soil_moisture_pct }}%</p>
+            </div>
+
+            <div class="form-group">
+                <label>Temperature</label>
+                <p>{{ measurements.temperature_c }} °C</p>
+            </div>
+
+            <div class="form-group">
+                <label>Humidity</label>
+                <p>{{ measurements.humidity_pct }}%</p>
+            </div>
+
+        </div>
+    </div>
+
+    {% if alert_created %}
+
+    <div class="form-section">
+        <h3>Flood Alert Generated</h3>
+
+        <p>
+            A {{ result.risk_level }} risk alert has been
+            automatically recorded for this location.
+        </p>
+
+        <a href="{{ url_for('alerts') }}" class="btn btn-primary">
+            View Flood Alerts
+        </a>
+    </div>
+
+    {% else %}
+
+    <div class="form-section">
+        <h3>Alert Status</h3>
+
+        <p>
+            No automatic alert was generated because the
+            predicted risk is {{ result.risk_level }}.
+        </p>
+    </div>
+
+    {% endif %}
+
+    <div class="form-actions">
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
+            Return to Dashboard
+        </a>
+
+        <a href="{{ url_for('predict_flood') }}" class="btn btn-primary">
+            Make Another Prediction
+        </a>
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,164 @@
+
+{% extends "base.html" %}
+
+{% block title %}Flood Risk Prediction{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1>Flood Risk Prediction</h1>
+        <p>Enter environmental measurements to estimate flood risk.</p>
+    </div>
+</div>
+
+<div class="form-container">
+
+    <form method="POST" action="{{ url_for('predict_flood') }}">
+
+        <div class="form-section">
+            <h3>Location Information</h3>
+
+            <div class="form-group">
+                <label for="location_id">Select Location</label>
+
+                <select name="location_id" id="location_id" required>
+                    <option value="">Choose a location</option>
+
+                    {% for location in locations %}
+                    <option value="{{ location.location_id }}">
+                        {{ location.state }} -
+                        {{ location.district }}
+                        {% if location.city_or_village %}
+                            - {{ location.city_or_village }}
+                        {% endif %}
+                        {% if location.area_name %}
+                            - {{ location.area_name }}
+                        {% endif %}
+                    </option>
+                    {% endfor %}
+
+                </select>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h3>Environmental Measurements</h3>
+
+            <div class="form-grid">
+
+                <div class="form-group">
+                    <label for="rainfall_3h_mm">
+                        Rainfall (Last 3 Hours) - mm
+                    </label>
+
+                    <input
+                        type="number"
+                        name="rainfall_3h_mm"
+                        id="rainfall_3h_mm"
+                        min="0"
+                        max="1000"
+                        step="0.1"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="rainfall_24h_mm">
+                        Rainfall (Last 24 Hours) - mm
+                    </label>
+
+                    <input
+                        type="number"
+                        name="rainfall_24h_mm"
+                        id="rainfall_24h_mm"
+                        min="0"
+                        max="1000"
+                        step="0.1"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="river_level_m">
+                        River Level - metres
+                    </label>
+
+                    <input
+                        type="number"
+                        name="river_level_m"
+                        id="river_level_m"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="soil_moisture_pct">
+                        Soil Moisture - %
+                    </label>
+
+                    <input
+                        type="number"
+                        name="soil_moisture_pct"
+                        id="soil_moisture_pct"
+                        min="0"
+                        max="100"
+                        step="0.1"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="temperature_c">
+                        Temperature - °C
+                    </label>
+
+                    <input
+                        type="number"
+                        name="temperature_c"
+                        id="temperature_c"
+                        min="-50"
+                        max="70"
+                        step="0.1"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="humidity_pct">
+                        Relative Humidity - %
+                    </label>
+
+                    <input
+                        type="number"
+                        name="humidity_pct"
+                        id="humidity_pct"
+                        min="0"
+                        max="100"
+                        step="0.1"
+                        required
+                    >
+                </div>
+
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <a href="{{ url_for('dashboard') }}"
+               class="btn btn-secondary">
+                Cancel
+            </a>
+
+            <button type="submit" class="btn btn-primary">
+                Generate Flood Prediction
+            </button>
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}
