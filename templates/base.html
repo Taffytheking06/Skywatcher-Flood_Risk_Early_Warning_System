@@ -1,106 +1,108 @@
-
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>{% block title %}Flood Risk Early Warning System{% endblock %}</title>
 
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body>
 
-<div class="app-container">
+    <div class="app-container">
 
-    <aside class="sidebar">
+        <aside class="sidebar">
 
-        <div class="brand">
-            <div class="brand-icon">🌊</div>
-            <div>
-                <h2>FloodGuard</h2>
-                <small>Early Warning System</small>
-            </div>
-        </div>
-
-        <div class="nav-heading">MAIN MENU</div>
-
-        <nav>
-            <a href="{{ url_for('dashboard') }}"
-               class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
-                <span>▦</span> Dashboard
-            </a>
-
-            <a href="{{ url_for('citizens') }}"
-               class="nav-link {% if request.endpoint in ['citizens', 'add_citizen', 'edit_citizen'] %}active{% endif %}">
-                <span>👥</span> Citizens
-            </a>
-
-            <a href="#" class="nav-link disabled-link">
-                <span>📍</span> Locations
-            </a>
-
-            <a href="#" class="nav-link disabled-link">
-                <span>⚠</span> Flood Alerts
-            </a>
-
-            <a href="#" class="nav-link disabled-link">
-                <span>✉</span> Messages
-            </a>
-        </nav>
-
-        <div class="sidebar-footer">
-            <div class="status-dot"></div>
-            System Dashboard
-            <small>Database-connected view</small>
-        </div>
-
-    </aside>
-
-
-    <main class="main-content">
-
-        <header class="topbar">
-            <div>
-                <h1>{% block page_heading %}Dashboard{% endblock %}</h1>
-                <p>Flood Risk Early Warning System</p>
-            </div>
-
-            <div class="admin-profile">
-                <div class="profile-icon">A</div>
+            <div class="brand">
+                <div class="brand-icon">🌊</div>
                 <div>
-                    <strong>Administrator</strong>
-                    <small>System Overview</small>
+                    <h2>FloodGuard</h2>
+                    <small>Early Warning System</small>
                 </div>
             </div>
-        </header>
 
-        <section class="page-content">
+            <div class="nav-heading">MAIN MENU</div>
 
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% for category, message in messages %}
-                    <div class="flash-message {{ category }}">
-                        {{ message }}
+            <nav>
+                <a href="{{ url_for('dashboard') }}"
+                    class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                    <span>▦</span> Dashboard
+                </a>
+
+                <a href="{{ url_for('citizens') }}"
+                    class="nav-link {% if request.endpoint in ['citizens', 'add_citizen', 'edit_citizen'] %}active{% endif %}">
+                    <span>👥</span> Citizens
+                </a>
+
+                <a href="{{ url_for('locations') }}"
+                    class="nav-link {% if request.endpoint in ['locations', 'add_location', 'edit_location', 'location_detail'] %}active{% endif %}">
+                    <span>📍</span>
+                    Locations
+                </a>
+
+                <a href="#" class="nav-link disabled-link">
+                    <span>⚠</span> Flood Alerts
+                </a>
+
+                <a href="#" class="nav-link disabled-link">
+                    <span>✉</span> Messages
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="status-dot"></div>
+                System Dashboard
+                <small>Database-connected view</small>
+            </div>
+
+        </aside>
+
+
+        <main class="main-content">
+
+            <header class="topbar">
+                <div>
+                    <h1>{% block page_heading %}Dashboard{% endblock %}</h1>
+                    <p>Flood Risk Early Warning System</p>
+                </div>
+
+                <div class="admin-profile">
+                    <div class="profile-icon">A</div>
+                    <div>
+                        <strong>Administrator</strong>
+                        <small>System Overview</small>
                     </div>
+                </div>
+            </header>
+
+            <section class="page-content">
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                <div class="flash-message {{ category }}">
+                    {{ message }}
+                </div>
                 {% endfor %}
-            {% endwith %}
+                {% endwith %}
 
-            {% block content %}{% endblock %}
+                {% block content %}{% endblock %}
 
-        </section>
+            </section>
 
-        <footer class="footer">
-            Flood Risk Early Warning System
-            <span>Academic Project</span>
-        </footer>
+            <footer class="footer">
+                Flood Risk Early Warning System
+                <span>Academic Project</span>
+            </footer>
 
-    </main>
+        </main>
 
-</div>
+    </div>
 
 </body>
+
 </html>

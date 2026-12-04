@@ -1,0 +1,71 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <h2>{{ 'Edit Location' if location else 'Add New Location' }}</h2>
+        <p>Enter the geographical details of the location.</p>
+    </div>
+
+    <a href="{{ url_for('locations') }}" class="btn btn-primary">
+        Back to Locations
+    </a>
+</div>
+
+<div class="form-panel">
+    <form method="POST">
+
+        <div class="form-group">
+            <label>State *</label>
+            <input type="text" name="state"
+                   value="{{ location.state if location else '' }}"
+                   placeholder="Enter state" required>
+        </div>
+
+        <div class="form-group">
+            <label>District *</label>
+            <input type="text" name="district"
+                   value="{{ location.district if location else '' }}"
+                   placeholder="Enter district" required>
+        </div>
+
+        <div class="form-group">
+            <label>City or Village</label>
+            <input type="text" name="city_or_village"
+                   value="{{ location.city_or_village if location else '' }}"
+                   placeholder="Enter city or village">
+        </div>
+
+        <div class="form-group">
+            <label>Area Name</label>
+            <input type="text" name="area_name"
+                   value="{{ location.area_name if location else '' }}"
+                   placeholder="Enter area name">
+        </div>
+
+        <div class="form-group">
+            <label>Latitude</label>
+            <input type="number" step="any" name="latitude"
+                   value="{{ location.latitude if location and location.latitude is not none else '' }}"
+                   placeholder="Example: 31.2240">
+        </div>
+
+        <div class="form-group">
+            <label>Longitude</label>
+            <input type="number" step="any" name="longitude"
+                   value="{{ location.longitude if location and location.longitude is not none else '' }}"
+                   placeholder="Example: 75.7708">
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            {{ 'Update Location' if location else 'Save Location' }}
+        </button>
+
+        <a href="{{ url_for('locations') }}">Cancel</a>
+
+    </form>
+</div>
+
+{% endblock %}

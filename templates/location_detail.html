@@ -1,0 +1,99 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <h2>Location Details</h2>
+        <p>Information about this monitored location.</p>
+    </div>
+
+    <a href="{{ url_for('locations') }}" class="btn btn-primary">
+        Back to Locations
+    </a>
+</div>
+
+<div class="form-panel">
+    <h3>Geographical Information</h3>
+
+    <p><strong>State:</strong> {{ location.state }}</p>
+    <p><strong>District:</strong> {{ location.district }}</p>
+    <p><strong>City / Village:</strong> {{ location.city_or_village or '-' }}</p>
+    <p><strong>Area:</strong> {{ location.area_name or '-' }}</p>
+    <p><strong>Latitude:</strong> {{ location.latitude if location.latitude is not none else '-' }}</p>
+    <p><strong>Longitude:</strong> {{ location.longitude if location.longitude is not none else '-' }}</p>
+</div>
+
+<div class="form-panel">
+    <h3>Assign Citizen</h3>
+
+    <form method="POST" action="{{ url_for('assign_citizen', location_id=location.location_id) }}">
+
+        <div class="form-group">
+            <label>Select Citizen</label>
+
+            <select name="citizen_id" required>
+                <option value="">Choose a citizen</option>
+
+                {% for citizen in available_citizens %}
+                <option value="{{ citizen.citizen_id }}">
+                    {{ citizen.full_name }} - {{ citizen.phone_number }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <label>
+            <input type="checkbox" name="is_primary" value="true">
+            Set as primary location
+        </label>
+
+        <button type="submit" class="btn btn-primary">
+            Assign Citizen
+        </button>
+    </form>
+</div>
+
+<div class="form-panel">
+    <h3>Associated Citizens</h3>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>Email</th>
+                    <th>Primary</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for citizen in assigned_citizens %}
+                <tr>
+                    <td>{{ citizen.full_name }}</td>
+                    <td>{{ citizen.phone_number }}</td>
+                    <td>{{ citizen.email or '-' }}</td>
+                    <td>{{ 'Yes' if citizen.is_primary else 'No' }}</td>
+                    <td>
+                        <form method="POST"
+                              action="{{ url_for('unassign_citizen', location_id=location.location_id, citizen_id=citizen.citizen_id) }}">
+                            <button type="submit" class="btn btn-danger">
+                                Unassign
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5">No citizens assigned to this location.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

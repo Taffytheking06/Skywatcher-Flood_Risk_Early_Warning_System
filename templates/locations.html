@@ -1,0 +1,68 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <h2>Location Management</h2>
+        <p>Manage geographical locations monitored by the system.</p>
+    </div>
+
+    <a href="{{ url_for('add_location') }}" class="btn btn-primary">
+        + Add Location
+    </a>
+</div>
+
+<div class="table-container">
+    <form method="GET" action="{{ url_for('locations') }}" style="margin-bottom:20px;">
+        <input
+            type="text"
+            name="search"
+            placeholder="Search state, district, city or area..."
+            value="{{ search }}"
+        >
+        <button type="submit" class="btn btn-primary">Search</button>
+        <a href="{{ url_for('locations') }}">Clear</a>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>State</th>
+                <th>District</th>
+                <th>City / Village</th>
+                <th>Area</th>
+                <th>Citizens</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for location in locations %}
+            <tr>
+                <td>{{ location.location_id }}</td>
+                <td>{{ location.state }}</td>
+                <td>{{ location.district }}</td>
+                <td>{{ location.city_or_village or '-' }}</td>
+                <td>{{ location.area_name or '-' }}</td>
+                <td>{{ location.citizen_count }}</td>
+                <td>
+                    <a href="{{ url_for('location_detail', location_id=location.location_id) }}">View</a>
+                    |
+                    <a href="{{ url_for('edit_location', location_id=location.location_id) }}">Edit</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" style="text-align:center;">
+                    No locations found. Add your first location.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

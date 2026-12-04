@@ -1,13 +1,26 @@
 
-from flask import (
-    Flask, render_template, request,
-    redirect, url_for, flash
-)
-from database import get_db_connection
+import os
+from decimal import Decimal, InvalidOperation
+
 import psycopg2.extras
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    flash
+)
+
+from database import get_db_connection
+
+
+# ==========================================
+# FLASK CONFIGURATION
+# ==========================================
 
 app = Flask(__name__)
-app.secret_key = "change-this-to-a-private-random-secret"
+app.secret_key = os.getenv("FLASK_SECRET_KEY", "change-this-secret-key")
 
 
 # ==========================================
@@ -16,17 +29,26 @@ app.secret_key = "change-this-to-a-private-random-secret"
 
 @app.route("/")
 def dashboard():
-
     connection = get_db_connection()
 
     if connection is None:
-        return "Database connection failed."
-
-    try:
-        cursor = connection.cursor(
-            cursor_factory=psycopg2.extras.RealDictCursor
+        flash("Could not connect to the database.", "error")
+        return render_template(
+            "dashboard.html",
+            total_citizens=0,
+            total_locations=0,
+            total_alerts=0,
+            critical_alerts=0,
+            high_alerts=0,
+            recent_alerts=[],
+            risk_distribution=[]
         )
 
+    cursor = connection.cursor(
+        cursor_factory=psycopg2.extras.RealDictCursor
+    )
+
+    try:
         cursor.execute("SELECT COUNT(*) AS total FROM citizens")
         total_citizens = cursor.fetchone()["total"]
 
@@ -69,23 +91,13 @@ def dashboard():
         recent_alerts = cursor.fetchall()
 
         cursor.execute("""
-            SELECT risk_level, COUNT(*) AS total
+            SELECT
+                risk_level,
+                COUNT(*) AS total
             FROM alerts
             GROUP BY risk_level
         """)
-        risk_results = cursor.fetchall()
-
-        risk_distribution = {
-            "Low": 0,
-            "Moderate": 0,
-            "High": 0,
-            "Critical": 0
-        }
-
-        for result in risk_results:
-            risk_distribution[result["risk_level"]] = result["total"]
-
-        cursor.close()
+        risk_distribution = cursor.fetchall()
 
         return render_template(
             "dashboard.html",
@@ -100,53 +112,53 @@ def dashboard():
 
     except Exception as error:
         print("DASHBOARD ERROR:", repr(error))
-        return "Could not load the dashboard."
+        flash("An error occurred while loading the dashboard.", "error")
+        return redirect(url_for("dashboard"))
 
     finally:
+        cursor.close()
         connection.close()
 
 
 # ==========================================
-# VIEW AND SEARCH CITIZENS
+# CITIZEN MANAGEMENT
 # ==========================================
 
 @app.route("/citizens")
 def citizens():
-
     search = request.args.get("search", "").strip()
 
     connection = get_db_connection()
 
     if connection is None:
-        return "Database connection failed."
+        flash("Could not connect to the database.", "error")
+        return redirect(url_for("dashboard"))
+
+    cursor = connection.cursor(
+        cursor_factory=psycopg2.extras.RealDictCursor
+    )
 
     try:
-        cursor = connection.cursor(
-            cursor_factory=psycopg2.extras.RealDictCursor
-        )
+        query = """
+            SELECT *
+            FROM citizens
+        """
+
+        params = []
 
         if search:
-            cursor.execute("""
-                SELECT *
-                FROM citizens
+            query += """
                 WHERE full_name ILIKE %s
                    OR phone_number ILIKE %s
                    OR email ILIKE %s
-                ORDER BY citizen_id DESC
-            """, (
-                f"%{search}%",
-                f"%{search}%",
-                f"%{search}%"
-            ))
-        else:
-            cursor.execute("""
-                SELECT *
-                FROM citizens
-                ORDER BY citizen_id DESC
-            """)
+            """
+            search_term = f"%{search}%"
+            params = [search_term, search_term, search_term]
 
+        query += " ORDER BY citizen_id DESC"
+
+        cursor.execute(query, params)
         citizen_records = cursor.fetchall()
-        cursor.close()
 
         return render_template(
             "citizens.html",
@@ -156,91 +168,86 @@ def citizens():
 
     except Exception as error:
         print("CITIZENS ERROR:", repr(error))
-        return "Could not load citizen records."
+        flash("Could not load citizens.", "error")
+        return redirect(url_for("dashboard"))
 
     finally:
+        cursor.close()
         connection.close()
 
 
-# ==========================================
-# REGISTER A NEW CITIZEN
-# ==========================================
-
 @app.route("/citizens/add", methods=["GET", "POST"])
 def add_citizen():
-
     if request.method == "POST":
-
         full_name = request.form.get("full_name", "").strip()
         phone_number = request.form.get("phone_number", "").strip()
-        email = request.form.get("email", "").strip() or None
-        gender = request.form.get("gender", "").strip() or None
+        email = request.form.get("email", "").strip()
+        gender = request.form.get("gender", "").strip()
 
         if not full_name or not phone_number:
             flash("Full name and phone number are required.", "error")
-            return redirect(url_for("add_citizen"))
+            return render_template("citizen_form.html", citizen=None)
 
         connection = get_db_connection()
 
         if connection is None:
-            flash("Database connection failed.", "error")
-            return redirect(url_for("add_citizen"))
+            flash("Could not connect to the database.", "error")
+            return redirect(url_for("citizens"))
+
+        cursor = connection.cursor()
 
         try:
-            cursor = connection.cursor()
-
             cursor.execute("""
                 INSERT INTO citizens
                     (full_name, phone_number, email, gender)
                 VALUES (%s, %s, %s, %s)
-            """, (full_name, phone_number, email, gender))
+            """, (
+                full_name,
+                phone_number,
+                email or None,
+                gender or None
+            ))
 
             connection.commit()
             flash("Citizen registered successfully!", "success")
 
-            cursor.close()
             return redirect(url_for("citizens"))
 
         except Exception as error:
             connection.rollback()
-            print("REGISTRATION ERROR:", repr(error))
-            flash("Could not register citizen. Check the entered details.", "error")
+            print("ADD CITIZEN ERROR:", repr(error))
+            flash("Could not register citizen.", "error")
             return redirect(url_for("add_citizen"))
 
         finally:
+            cursor.close()
             connection.close()
 
-    return render_template(
-        "citizen_form.html",
-        citizen=None,
-        form_title="Register New Citizen"
-    )
+    return render_template("citizen_form.html", citizen=None)
 
 
-# ==========================================
-# EDIT CITIZEN INFORMATION
-# ==========================================
-
-@app.route("/citizens/edit/<int:citizen_id>", methods=["GET", "POST"])
+@app.route(
+    "/citizens/edit/<int:citizen_id>",
+    methods=["GET", "POST"]
+)
 def edit_citizen(citizen_id):
-
     connection = get_db_connection()
 
     if connection is None:
-        return "Database connection failed."
+        flash("Could not connect to the database.", "error")
+        return redirect(url_for("citizens"))
+
+    cursor = connection.cursor(
+        cursor_factory=psycopg2.extras.RealDictCursor
+    )
 
     try:
-        cursor = connection.cursor(
-            cursor_factory=psycopg2.extras.RealDictCursor
-        )
-
         if request.method == "POST":
-
             full_name = request.form.get("full_name", "").strip()
             phone_number = request.form.get("phone_number", "").strip()
-            email = request.form.get("email", "").strip() or None
-            gender = request.form.get("gender", "").strip() or None
-            status = request.form.get("status", "Active")
+            email = request.form.get("email", "").strip()
+            gender = request.form.get("gender", "").strip()
+            status = request.form.get("status", "Active").strip()
 
             if not full_name or not phone_number:
                 flash("Full name and phone number are required.", "error")
@@ -248,8 +255,8 @@ def edit_citizen(citizen_id):
                     url_for("edit_citizen", citizen_id=citizen_id)
                 )
 
-            if status not in ("Active", "Inactive"):
-                flash("Invalid account status.", "error")
+            if status not in ["Active", "Inactive"]:
+                flash("Invalid citizen status.", "error")
                 return redirect(
                     url_for("edit_citizen", citizen_id=citizen_id)
                 )
@@ -265,19 +272,19 @@ def edit_citizen(citizen_id):
             """, (
                 full_name,
                 phone_number,
-                email,
-                gender,
+                email or None,
+                gender or None,
                 status,
                 citizen_id
             ))
 
             if cursor.rowcount == 0:
                 connection.rollback()
-                flash("Citizen record was not found.", "error")
-                return redirect(url_for("citizens"))
+                flash("Citizen not found.", "error")
+            else:
+                connection.commit()
+                flash("Citizen updated successfully!", "success")
 
-            connection.commit()
-            flash("Citizen information updated successfully!", "success")
             return redirect(url_for("citizens"))
 
         cursor.execute("""
@@ -288,20 +295,19 @@ def edit_citizen(citizen_id):
 
         citizen = cursor.fetchone()
 
-        if citizen is None:
-            flash("Citizen record was not found.", "error")
+        if not citizen:
+            flash("Citizen not found.", "error")
             return redirect(url_for("citizens"))
 
         return render_template(
             "citizen_form.html",
-            citizen=citizen,
-            form_title="Edit Citizen Information"
+            citizen=citizen
         )
 
     except Exception as error:
         connection.rollback()
         print("EDIT CITIZEN ERROR:", repr(error))
-        flash("Could not process the citizen record.", "error")
+        flash("Could not update citizen.", "error")
         return redirect(url_for("citizens"))
 
     finally:
@@ -309,22 +315,20 @@ def edit_citizen(citizen_id):
         connection.close()
 
 
-# ==========================================
-# DEACTIVATE CITIZEN
-# ==========================================
-
-@app.route("/citizens/deactivate/<int:citizen_id>", methods=["POST"])
+@app.route(
+    "/citizens/deactivate/<int:citizen_id>",
+    methods=["POST"]
+)
 def deactivate_citizen(citizen_id):
-
     connection = get_db_connection()
 
     if connection is None:
-        flash("Database connection failed.", "error")
+        flash("Could not connect to the database.", "error")
         return redirect(url_for("citizens"))
 
-    try:
-        cursor = connection.cursor()
+    cursor = connection.cursor()
 
+    try:
         cursor.execute("""
             UPDATE citizens
             SET status = 'Inactive'
@@ -333,22 +337,760 @@ def deactivate_citizen(citizen_id):
 
         if cursor.rowcount == 0:
             connection.rollback()
-            flash("Citizen record was not found.", "error")
+            flash("Citizen not found.", "error")
         else:
             connection.commit()
-            flash("Citizen account deactivated.", "success")
-
-        cursor.close()
+            flash("Citizen deactivated successfully.", "success")
 
     except Exception as error:
         connection.rollback()
-        print("DEACTIVATION ERROR:", repr(error))
-        flash("Could not deactivate the citizen.", "error")
+        print("DEACTIVATE CITIZEN ERROR:", repr(error))
+        flash("Could not deactivate citizen.", "error")
+
+    finally:
+        cursor.close()
+        connection.close()
+
+    return redirect(url_for("citizens"))
+
+
+# ==========================================
+# LOCATION MANAGEMENT
+# ==========================================
+
+def parse_coordinate(value, minimum, maximum):
+    """Validate latitude or longitude."""
+
+    if not value or not value.strip():
+        return None
+
+    try:
+        coordinate = Decimal(value.strip())
+    except InvalidOperation:
+        raise ValueError("Coordinates must be valid numbers.")
+
+    if not coordinate.is_finite():
+        raise ValueError("Coordinates must be finite numbers.")
+
+    if coordinate < minimum or coordinate > maximum:
+        raise ValueError(
+            f"Coordinate must be between {minimum} and {maximum}."
+        )
+
+    return coordinate
+
+
+@app.route("/locations")
+def locations():
+    search = request.args.get("search", "").strip()
+
+    connection = get_db_connection()
+
+    if connection is None:
+        flash("Could not connect to the database.", "error")
+        return redirect(url_for("dashboard"))
+
+    cursor = connection.cursor(
+        cursor_factory=psycopg2.extras.RealDictCursor
+    )
+
+    try:
+        query = """
+            SELECT
+                l.location_id,
+                l.state,
+                l.district,
+                l.city_or_village,
+                l.area_name,
+                l.latitude,
+                l.longitude,
+                COUNT(cl.citizen_id) AS citizen_count
+            FROM locations l
+            LEFT JOIN citizens_locations cl
+                ON l.location_id = cl.location_id
+        """
+
+        params = []
+
+        if search:
+            query += """
+                WHERE l.state ILIKE %s
+                   OR l.district ILIKE %s
+                   OR l.city_or_village ILIKE %s
+                   OR l.area_name ILIKE %s
+            """
+
+            search_term = f"%{search}%"
+            params = [search_term] * 4
+
+        query += """
+            GROUP BY l.location_id
+            ORDER BY l.location_id DESC
+        """
+
+        cursor.execute(query, params)
+        location_records = cursor.fetchall()
+
+        return render_template(
+            "locations.html",
+            locations=location_records,
+            search=search
+        )
+
+    except Exception as error:
+        print("LOCATIONS ERROR:", repr(error))
+        flash("Could not load locations.", "error")
+        return redirect(url_for("dashboard"))
+
+    finally:
+        cursor.close()
+        connection.close()
+
+
+@app.route("/locations/add", methods=["GET", "POST"])
+def add_location():
+    if request.method == "POST":
+        state = request.form.get("state", "").strip()
+        district = request.form.get("district", "").strip()
+        city = request.form.get("city_or_village", "").strip()
+        area = request.form.get("area_name", "").strip()
+
+        if not state or not district:
+            flash("State and district are required.", "error")
+            return render_template(
+                "location_form.html",
+                location=None
+            )
+
+        try:
+            latitude = parse_coordinate(
+                request.form.get("latitude", ""),
+                Decimal("-90"),
+                Decimal("90")
+            )
+
+            longitude = parse_coordinate(
+                request.form.get("longitude", ""),
+                Decimal("-180"),
+                Decimal("180")
+            )
+
+        except ValueError as error:
+            flash(str(error), "error")
+            return render_template(
+                "location_form.html",
+                location=None
+            )
+
+        connection = get_db_connection()
+
+        if connection is None:
+            flash("Could not connect to the database.", "error")
+            return redirect(url_for("locations"))
+
+        cursor = connection.cursor()
+
+        try:
+            cursor.execute("""
+                INSERT INTO locations
+                    (
+                        state,
+                        district,
+                        city_or_village,
+                        area_name,
+                        latitude,
+                        longitude
+                    )
+                VALUES (%s, %s, %s, %s, %s, %s)
+            """, (
+                state,
+                district,
+                city or None,
+                area or None,
+                latitude,
+                longitude
+            ))
+
+            connection.commit()
+            flash("Location registered successfully!", "success")
+
+            return redirect(url_for("locations"))
+
+        except Exception as error:
+            connection.rollback()
+            print("ADD LOCATION ERROR:", repr(error))
+            flash("Could not register location.", "error")
+            return redirect(url_for("add_location"))
+
+        finally:
+            cursor.close()
+            connection.close()
+
+    return render_template(
+        "location_form.html",
+        location=None
+    )
+
+
+@app.route(
+    "/locations/edit/<int:location_id>",
+    methods=["GET", "POST"]
+)
+def edit_location(location_id):
+    connection = get_db_connection()
+
+    if connection is None:
+        flash("Could not connect to the database.", "error")
+        return redirect(url_for("locations"))
+
+    cursor = connection.cursor(
+        cursor_factory=psycopg2.extras.RealDictCursor
+    )
+
+    try:
+        if request.method == "POST":
+            state = request.form.get("state", "").strip()
+            district = request.form.get("district", "").strip()
+            city = request.form.get("city_or_village", "").strip()
+            area = request.form.get("area_name", "").strip()
+
+            if not state or not district:
+                flash("State and district are required.", "error")
+                return redirect(
+                    url_for("edit_location", location_id=location_id)
+                )
+
+            try:
+                latitude = parse_coordinate(
+                    request.form.get("latitude", ""),
+                    Decimal("-90"),
+                    Decimal("90")
+                )
+
+                longitude = parse_coordinate(
+                    request.form.get("longitude", ""),
+                    Decimal("-180"),
+                    Decimal("180")
+                )
+
+            except ValueError as error:
+                flash(str(error), "error")
+                return redirect(
+                    url_for("edit_location", location_id=location_id)
+                )
+
+            cursor.execute("""
+                UPDATE locations
+                SET state = %s,
+                    district = %s,
+                    city_or_village = %s,
+                    area_name = %s,
+                    latitude = %s,
+                    longitude = %s
+                WHERE location_id = %s
+            """, (
+                state,
+                district,
+                city or None,
+                area or None,
+                latitude,
+                longitude,
+                location_id
+            ))
+
+            if cursor.rowcount == 0:
+                connection.rollback()
+                flash("Location not found.", "error")
+            else:
+                connection.commit()
+                flash("Location updated successfully!", "success")
+
+            return redirect(url_for("locations"))
+
+        cursor.execute("""
+            SELECT *
+            FROM locations
+            WHERE location_id = %s
+        """, (location_id,))
+
+        location = cursor.fetchone()
+
+        if not location:
+            flash("Location not found.", "error")
+            return redirect(url_for("locations"))
+
+        return render_template(
+            "location_form.html",
+            location=location
+        )
+
+    except Exception as error:
+        connection.rollback()
+        print("EDIT LOCATION ERROR:", repr(error))
+        flash("Could not process location.", "error")
+        return redirect(url_for("locations"))
+
+    finally:
+        cursor.close()
+        connection.close()
+
+
+@app.route("/locations/<int:location_id>")
+def location_detail(location_id):
+    connection = get_db_connection()
+
+    if connection is None:
+        flash("Could not connect to the database.", "error")
+        return redirect(url_for("locations"))
+
+    cursor = connection.cursor(
+        cursor_factory=psycopg2.extras.RealDictCursor
+    )
+
+    try:
+        cursor.execute("""
+            SELECT *
+            FROM locations
+            WHERE location_id = %s
+        """, (location_id,))
+
+        location = cursor.fetchone()
+
+        if not location:
+            flash("Location not found.", "error")
+            return redirect(url_for("locations"))
+
+        cursor.execute("""
+            SELECT
+                c.citizen_id,
+                c.full_name,
+                c.phone_number,
+                c.email,
+                c.status,
+                cl.is_primary
+            FROM citizens_locations cl
+            JOIN citizens c
+                ON cl.citizen_id = c.citizen_id
+            WHERE cl.location_id = %s
+            ORDER BY cl.is_primary DESC, c.full_name
+        """, (location_id,))
+
+        assigned_citizens = cursor.fetchall()
+
+        cursor.execute("""
+            SELECT
+                c.citizen_id,
+                c.full_name,
+                c.phone_number
+            FROM citizens c
+            WHERE c.status = 'Active'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM citizens_locations cl
+                  WHERE cl.citizen_id = c.citizen_id
+                    AND cl.location_id = %s
+              )
+            ORDER BY c.full_name
+        """, (location_id,))
+
+        available_citizens = cursor.fetchall()
+
+        return render_template(
+            "location_detail.html",
+            location=location,
+            citizens=assigned_citizens,
+            available_citizens=available_citizens
+        )
+
+    except Exception as error:
+        print("LOCATION DETAIL ERROR:", repr(error))
+        flash("Could not load location details.", "error")
+        return redirect(url_for("locations"))
+
+    finally:
+        cursor.close()
+        connection.close()
+
+
+@app.route(
+    "/locations/<int:location_id>/assign",
+    methods=["POST"]
+)
+def assign_citizen(location_id):
+    citizen_id = request.form.get("citizen_id")
+    is_primary = request.form.get("is_primary") == "on"
+
+    if not citizen_id:
+        flash("Please select a citizen.", "error")
+        return redirect(
+            url_for("location_detail", location_id=location_id)
+        )
+
+    connection = get_db_connection()
+
+    if connection is None:
+        flash("Could not connect to the database.", "error")
+        return redirect(url_for("locations"))
+
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            SELECT 1
+            FROM locations
+            WHERE location_id = %s
+        """, (location_id,))
+
+        if not cursor.fetchone():
+            flash("Location not found.", "error")
+            return redirect(url_for("locations"))
+
+        cursor.execute("""
+            SELECT 1
+            FROM citizens
+            WHERE citizen_id = %s
+              AND status = 'Active'
+        """, (citizen_id,))
+
+        if not cursor.fetchone():
+            flash("Select a valid active citizen.", "error")
+            return redirect(
+                url_for("location_detail", location_id=location_id)
+            )
+
+        # A citizen can have only one primary location.
+        if is_primary:
+            cursor.execute("""
+                UPDATE citizens_locations
+                SET is_primary = FALSE
+                WHERE citizen_id = %s
+            """, (citizen_id,))
+
+        cursor.execute("""
+            INSERT INTO citizens_locations
+                (citizen_id, location_id, is_primary)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (citizen_id, location_id)
+            DO UPDATE SET is_primary = EXCLUDED.is_primary
+        """, (
+            citizen_id,
+            location_id,
+            is_primary
+        ))
+
+        connection.commit()
+        flash("Citizen assigned successfully!", "success")
+
+    except Exception as error:
+        connection.rollback()
+        print("ASSIGN CITIZEN ERROR:", repr(error))
+        flash("Could not assign citizen.", "error")
+
+    finally:
+        cursor.close()
+        connection.close()
+
+    return redirect(
+        url_for("location_detail", location_id=location_id)
+    )
+
+
+@app.route(
+    "/locations/<int:location_id>/unassign/<int:citizen_id>",
+    methods=["POST"]
+)
+def unassign_citizen(location_id, citizen_id):
+    connection = get_db_connection()
+
+    if connection is None:
+        flash("Could not connect to the database.", "error")
+        return redirect(url_for("locations"))
+
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            DELETE FROM citizens_locations
+            WHERE location_id = %s
+              AND citizen_id = %s
+        """, (location_id, citizen_id))
+
+        connection.commit()
+        flash("Citizen removed from this location.", "success")
+
+    except Exception as error:
+        connection.rollback()
+        print("UNASSIGN CITIZEN ERROR:", repr(error))
+        flash("Could not remove citizen.", "error")
+
+    finally:
+        cursor.close()
+        connection.close()
+
+    return redirect(
+        url_for("location_detail", location_id=location_id)
+    )
+
+
+# ==========================================
+# RUN APPLICATION
+# ==========================================
+
+
+# ==========================================
+# FLOOD ALERT MANAGEMENT
+# ==========================================
+
+VALID_RISK_LEVELS = ["Low", "Moderate", "High", "Critical"]
+
+
+# VIEW ALL ALERTS
+@app.route("/alerts")
+def alerts():
+    connection = get_db_connection()
+
+    if connection is None:
+        flash("Database connection failed.", "error")
+        return redirect(url_for("dashboard"))
+
+    try:
+        cursor = connection.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor
+        )
+
+        risk_filter = request.args.get("risk", "").strip()
+        search = request.args.get("search", "").strip()
+
+        if risk_filter not in VALID_RISK_LEVELS:
+            risk_filter = ""
+
+        cursor.execute("""
+            SELECT
+                a.alert_id,
+                a.location_id,
+                a.risk_level,
+                a.alert_message,
+                a.created_at,
+                l.state,
+                l.district,
+                l.city_or_village,
+                l.area_name
+            FROM Alerts a
+            JOIN Locations l ON a.location_id = l.location_id
+            WHERE (%s = '' OR a.risk_level = %s)
+            AND (
+                %s = ''
+                OR CONCAT_WS(' ',
+                    l.state,
+                    l.district,
+                    l.city_or_village,
+                    l.area_name
+                ) ILIKE %s
+            )
+            ORDER BY a.created_at DESC
+        """, (
+            risk_filter,
+            risk_filter,
+            search,
+            f"%{search}%"
+        ))
+
+        all_alerts = cursor.fetchall()
+
+        cursor.close()
+
+        return render_template(
+            "alerts.html",
+            alerts=all_alerts,
+            risk_filter=risk_filter,
+            search=search
+        )
+
+    except Exception as error:
+        print("ALERT ERROR:", repr(error))
+        flash("Unable to load flood alerts.", "error")
+        return redirect(url_for("dashboard"))
 
     finally:
         connection.close()
 
-    return redirect(url_for("citizens"))
+
+# ADD NEW ALERT
+@app.route("/alerts/add", methods=["GET", "POST"])
+def add_alert():
+    connection = get_db_connection()
+
+    if connection is None:
+        flash("Database connection failed.", "error")
+        return redirect(url_for("alerts"))
+
+    try:
+        cursor = connection.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor
+        )
+
+        if request.method == "POST":
+            location_id = request.form.get("location_id", "").strip()
+            risk_level = request.form.get("risk_level", "").strip()
+            alert_message = request.form.get("alert_message", "").strip()
+
+            if not location_id.isdigit():
+                flash("Please select a valid location.", "error")
+
+            elif risk_level not in VALID_RISK_LEVELS:
+                flash("Please select a valid risk level.", "error")
+
+            elif not alert_message:
+                flash("Please enter an alert message.", "error")
+
+            else:
+                cursor.execute("""
+                    SELECT location_id
+                    FROM Locations
+                    WHERE location_id = %s
+                """, (int(location_id),))
+
+                location = cursor.fetchone()
+
+                if not location:
+                    flash("Selected location does not exist.", "error")
+                else:
+                    cursor.execute("""
+                        INSERT INTO Alerts
+                            (location_id, risk_level, alert_message)
+                        VALUES (%s, %s, %s)
+                    """, (
+                        int(location_id),
+                        risk_level,
+                        alert_message
+                    ))
+
+                    connection.commit()
+                    flash("Flood alert created successfully!", "success")
+                    cursor.close()
+                    return redirect(url_for("alerts"))
+
+        cursor.execute("""
+            SELECT location_id, state, district,
+                   city_or_village, area_name
+            FROM Locations
+            ORDER BY state, district
+        """)
+
+        locations = cursor.fetchall()
+        cursor.close()
+
+        return render_template(
+            "alert_form.html",
+            alert=None,
+            locations=locations
+        )
+
+    except Exception as error:
+        connection.rollback()
+        print("ADD ALERT ERROR:", repr(error))
+        flash("Unable to create flood alert.", "error")
+        return redirect(url_for("alerts"))
+
+    finally:
+        connection.close()
+
+
+# EDIT EXISTING ALERT
+@app.route("/alerts/edit/<int:alert_id>", methods=["GET", "POST"])
+def edit_alert(alert_id):
+    connection = get_db_connection()
+
+    if connection is None:
+        flash("Database connection failed.", "error")
+        return redirect(url_for("alerts"))
+
+    try:
+        cursor = connection.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor
+        )
+
+        if request.method == "POST":
+            location_id = request.form.get("location_id", "").strip()
+            risk_level = request.form.get("risk_level", "").strip()
+            alert_message = request.form.get("alert_message", "").strip()
+
+            if not location_id.isdigit():
+                flash("Please select a valid location.", "error")
+
+            elif risk_level not in VALID_RISK_LEVELS:
+                flash("Please select a valid risk level.", "error")
+
+            elif not alert_message:
+                flash("Please enter an alert message.", "error")
+
+            else:
+                cursor.execute("""
+                    SELECT location_id
+                    FROM Locations
+                    WHERE location_id = %s
+                """, (int(location_id),))
+
+                location = cursor.fetchone()
+
+                if not location:
+                    flash("Selected location does not exist.", "error")
+                else:
+                    cursor.execute("""
+                        UPDATE Alerts
+                        SET location_id = %s,
+                            risk_level = %s,
+                            alert_message = %s
+                        WHERE alert_id = %s
+                    """, (
+                        int(location_id),
+                        risk_level,
+                        alert_message,
+                        alert_id
+                    ))
+
+                    connection.commit()
+                    flash("Flood alert updated successfully!", "success")
+                    cursor.close()
+                    return redirect(url_for("alerts"))
+
+        cursor.execute("""
+            SELECT *
+            FROM Alerts
+            WHERE alert_id = %s
+        """, (alert_id,))
+
+        alert = cursor.fetchone()
+
+        if not alert:
+            cursor.close()
+            flash("Flood alert not found.", "error")
+            return redirect(url_for("alerts"))
+
+        cursor.execute("""
+            SELECT location_id, state, district,
+                   city_or_village, area_name
+            FROM Locations
+            ORDER BY state, district
+        """)
+
+        locations = cursor.fetchall()
+        cursor.close()
+
+        return render_template(
+            "alert_form.html",
+            alert=alert,
+            locations=locations
+        )
+
+    except Exception as error:
+        connection.rollback()
+        print("EDIT ALERT ERROR:", repr(error))
+        flash("Unable to edit flood alert.", "error")
+        return redirect(url_for("alerts"))
+
+    finally:
+        connection.close()
 
 
 if __name__ == "__main__":
