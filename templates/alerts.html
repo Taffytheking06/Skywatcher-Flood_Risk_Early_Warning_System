@@ -1,0 +1,94 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <h2>Flood Alert Management</h2>
+        <p>Create, monitor and manage flood warnings.</p>
+    </div>
+
+    <a href="{{ url_for('add_alert') }}" class="btn btn-primary">
+        + Create Alert
+    </a>
+</div>
+
+<div class="table-container">
+
+    <form method="GET" action="{{ url_for('alerts') }}"
+          style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
+
+        <input
+            type="text"
+            name="search"
+            placeholder="Search by location..."
+            value="{{ search }}"
+        >
+
+        <select name="risk">
+            <option value="">All Risk Levels</option>
+
+            {% for level in ['Low', 'Moderate', 'High', 'Critical'] %}
+            <option value="{{ level }}"
+                {% if risk_filter == level %}selected{% endif %}>
+                {{ level }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <button type="submit" class="btn btn-primary">Filter</button>
+
+        <a href="{{ url_for('alerts') }}">Clear</a>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Alert ID</th>
+                <th>Location</th>
+                <th>Risk Level</th>
+                <th>Alert Message</th>
+                <th>Date Created</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for alert in alerts %}
+            <tr>
+                <td>{{ alert.alert_id }}</td>
+
+                <td>
+                    {{ alert.area_name or alert.city_or_village or alert.district }},
+                    {{ alert.state }}
+                </td>
+
+                <td>
+                    <strong>{{ alert.risk_level }}</strong>
+                </td>
+
+                <td>{{ alert.alert_message }}</td>
+
+                <td>{{ alert.created_at.strftime('%d %b %Y, %I:%M %p') if alert.created_at else '-' }}</td>
+
+                <td>
+                    <a href="{{ url_for('edit_alert', alert_id=alert.alert_id) }}">
+                        Edit
+                    </a>
+                </td>
+            </tr>
+
+            {% else %}
+            <tr>
+                <td colspan="6" style="text-align:center;">
+                    No flood alerts found. Create your first alert.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</div>
+
+{% endblock %}

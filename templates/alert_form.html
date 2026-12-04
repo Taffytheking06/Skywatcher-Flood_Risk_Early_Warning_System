@@ -1,0 +1,74 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <h2>{{ 'Edit Flood Alert' if alert else 'Create Flood Alert' }}</h2>
+        <p>Enter the warning details for the selected location.</p>
+    </div>
+
+    <a href="{{ url_for('alerts') }}" class="btn btn-primary">
+        Back to Alerts
+    </a>
+</div>
+
+<div class="form-panel">
+
+    <form method="POST">
+
+        <div class="form-group">
+            <label>Select Location *</label>
+
+            <select name="location_id" required>
+                <option value="">Choose a location</option>
+
+                {% for location in locations %}
+                <option value="{{ location.location_id }}"
+                    {% if alert and alert.location_id == location.location_id %}selected{% endif %}>
+
+                    {{ location.area_name or location.city_or_village or location.district }},
+                    {{ location.district }}, {{ location.state }}
+
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Flood Risk Level *</label>
+
+            <select name="risk_level" required>
+                <option value="">Select risk level</option>
+
+                {% for level in ['Low', 'Moderate', 'High', 'Critical'] %}
+                <option value="{{ level }}"
+                    {% if alert and alert.risk_level == level %}selected{% endif %}>
+                    {{ level }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Alert Message *</label>
+
+            <textarea
+                name="alert_message"
+                rows="5"
+                placeholder="Enter the flood warning message..."
+                required>{{ alert.alert_message if alert else '' }}</textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            {{ 'Update Alert' if alert else 'Create Alert' }}
+        </button>
+
+        <a href="{{ url_for('alerts') }}">Cancel</a>
+
+    </form>
+
+</div>
+
+{% endblock %}

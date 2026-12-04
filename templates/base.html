@@ -45,8 +45,10 @@
                     Locations
                 </a>
 
-                <a href="#" class="nav-link disabled-link">
-                    <span>⚠</span> Flood Alerts
+                <a href="{{ url_for('alerts') }}"
+                    class="nav-link {% if request.endpoint in ['alerts', 'add_alert', 'edit_alert'] %}active{% endif %}">
+                    <span>⚠️</span>
+                    Alerts
                 </a>
 
                 <a href="#" class="nav-link disabled-link">
