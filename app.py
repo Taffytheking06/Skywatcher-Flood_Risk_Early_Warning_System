@@ -1093,5 +1093,233 @@ def edit_alert(alert_id):
         connection.close()
 
 
+# ==========================================
+# NOTIFICATION / MESSAGE MANAGEMENT
+# ==========================================
+
+VALID_CHANNELS = ["SMS", "Email", "Web Push"]
+
+
+# VIEW ALL MESSAGES
+@app.route("/messages")
+def messages():
+    connection = get_db_connection()
+
+    if connection is None:
+        flash("Database connection failed.", "error")
+        return redirect(url_for("dashboard"))
+
+    try:
+        cursor = connection.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor
+        )
+
+        cursor.execute("""
+            SELECT
+                m.message_id,
+                m.alert_id,
+                m.message_content,
+                m.delivery_channel,
+                m.created_at,
+                a.risk_level,
+                l.state,
+                l.district,
+                COUNT(md.delivery_id) AS total_recipients,
+                COUNT(md.delivery_id) FILTER (
+                    WHERE md.delivery_status = 'Pending'
+                ) AS pending_count,
+                COUNT(md.delivery_id) FILTER (
+                    WHERE md.delivery_status = 'Sent'
+                ) AS sent_count,
+                COUNT(md.delivery_id) FILTER (
+                    WHERE md.delivery_status = 'Failed'
+                ) AS failed_count
+            FROM Messages m
+            JOIN Alerts a ON m.alert_id = a.alert_id
+            JOIN Locations l ON a.location_id = l.location_id
+            LEFT JOIN Messages_Deliveries md
+                ON m.message_id = md.message_id
+            GROUP BY
+                m.message_id,
+                a.risk_level,
+                l.state,
+                l.district
+            ORDER BY m.created_at DESC
+        """)
+
+        all_messages = cursor.fetchall()
+        cursor.close()
+
+        return render_template(
+            "messages.html",
+            messages=all_messages
+        )
+
+    except Exception as error:
+        print("MESSAGE ERROR:", repr(error))
+        flash("Unable to load messages.", "error")
+        return redirect(url_for("dashboard"))
+
+    finally:
+        connection.close()
+
+
+# CREATE NEW MESSAGE
+@app.route("/messages/add", methods=["GET", "POST"])
+def add_message():
+    connection = get_db_connection()
+
+    if connection is None:
+        flash("Database connection failed.", "error")
+        return redirect(url_for("messages"))
+
+    try:
+        cursor = connection.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor
+        )
+
+        if request.method == "POST":
+
+            alert_id = request.form.get("alert_id", "").strip()
+            delivery_channel = request.form.get(
+                "delivery_channel", ""
+            ).strip()
+            message_content = request.form.get(
+                "message_content", ""
+            ).strip()
+
+            citizen_ids = request.form.getlist("citizen_ids")
+
+            if not alert_id.isdigit():
+                flash("Please select a valid flood alert.", "error")
+
+            elif delivery_channel not in VALID_CHANNELS:
+                flash("Please select a valid delivery channel.", "error")
+
+            elif not message_content:
+                flash("Please enter the notification message.", "error")
+
+            elif not citizen_ids:
+                flash("Please select at least one citizen.", "error")
+
+            elif not all(citizen_id.isdigit() for citizen_id in citizen_ids):
+                flash("Invalid citizen selection.", "error")
+
+            else:
+                selected_ids = list(set(int(cid) for cid in citizen_ids))
+
+                cursor.execute("""
+                    SELECT alert_id
+                    FROM Alerts
+                    WHERE alert_id = %s
+                """, (int(alert_id),))
+
+                selected_alert = cursor.fetchone()
+
+                cursor.execute("""
+                    SELECT citizen_id
+                    FROM Citizens
+                    WHERE citizen_id = ANY(%s)
+                    AND status = 'Active'
+                """, (selected_ids,))
+
+                valid_citizens = cursor.fetchall()
+                valid_ids = [row["citizen_id"] for row in valid_citizens]
+
+                if not selected_alert:
+                    flash("Selected flood alert does not exist.", "error")
+
+                elif len(valid_ids) != len(selected_ids):
+                    flash(
+                        "One or more selected citizens are unavailable or inactive.",
+                        "error"
+                    )
+
+                else:
+                    cursor.execute("""
+                        INSERT INTO Messages (
+                            alert_id,
+                            message_content,
+                            delivery_channel
+                        )
+                        VALUES (%s, %s, %s)
+                        RETURNING message_id
+                    """, (
+                        int(alert_id),
+                        message_content,
+                        delivery_channel
+                    ))
+
+                    new_message = cursor.fetchone()
+                    message_id = new_message["message_id"]
+
+                    cursor.executemany("""
+                        INSERT INTO Messages_Deliveries (
+                            message_id,
+                            citizen_id,
+                            delivery_status
+                        )
+                        VALUES (%s, %s, 'Pending')
+                    """, [
+                        (message_id, citizen_id)
+                        for citizen_id in valid_ids
+                    ])
+
+                    connection.commit()
+
+                    flash(
+                        "Notification created and delivery records generated successfully!",
+                        "success"
+                    )
+
+                    cursor.close()
+                    return redirect(url_for("messages"))
+
+        # GET FLOOD ALERTS
+        cursor.execute("""
+            SELECT
+                a.alert_id,
+                a.risk_level,
+                a.alert_message,
+                a.created_at,
+                l.state,
+                l.district,
+                l.city_or_village,
+                l.area_name
+            FROM Alerts a
+            JOIN Locations l ON a.location_id = l.location_id
+            ORDER BY a.created_at DESC
+        """)
+
+        available_alerts = cursor.fetchall()
+
+        # GET ACTIVE CITIZENS
+        cursor.execute("""
+            SELECT citizen_id, full_name, phone_number, email
+            FROM Citizens
+            WHERE status = 'Active'
+            ORDER BY full_name
+        """)
+
+        available_citizens = cursor.fetchall()
+
+        cursor.close()
+
+        return render_template(
+            "message_form.html",
+            alerts=available_alerts,
+            citizens=available_citizens
+        )
+
+    except Exception as error:
+        connection.rollback()
+        print("ADD MESSAGE ERROR:", repr(error))
+        flash("Unable to create notification.", "error")
+        return redirect(url_for("messages"))
+
+    finally:
+        connection.close()
+
+
 if __name__ == "__main__":
     app.run(debug=True)

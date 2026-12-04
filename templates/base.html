@@ -51,8 +51,10 @@
                     Alerts
                 </a>
 
-                <a href="#" class="nav-link disabled-link">
-                    <span>✉</span> Messages
+                <a href="{{ url_for('messages') }}"
+                    class="nav-link {% if request.endpoint in ['messages', 'add_message'] %}active{% endif %}">
+                    <span>📨</span>
+                    Notifications
                 </a>
             </nav>
 

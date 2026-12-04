@@ -1,0 +1,77 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <h2>Notification Management</h2>
+        <p>Create notifications and monitor their delivery records.</p>
+    </div>
+
+    <a href="{{ url_for('add_message') }}" class="btn btn-primary">
+        + Create Notification
+    </a>
+</div>
+
+<div class="table-container">
+
+    <table>
+        <thead>
+            <tr>
+                <th>Message ID</th>
+                <th>Location</th>
+                <th>Risk Level</th>
+                <th>Message</th>
+                <th>Channel</th>
+                <th>Recipients</th>
+                <th>Pending</th>
+                <th>Sent</th>
+                <th>Failed</th>
+                <th>Date Created</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for message in messages %}
+            <tr>
+                <td>{{ message.message_id }}</td>
+
+                <td>
+                    {{ message.district }}, {{ message.state }}
+                </td>
+
+                <td>
+                    <strong>{{ message.risk_level }}</strong>
+                </td>
+
+                <td>{{ message.message_content }}</td>
+
+                <td>{{ message.delivery_channel }}</td>
+
+                <td>{{ message.total_recipients }}</td>
+
+                <td>{{ message.pending_count }}</td>
+
+                <td>{{ message.sent_count }}</td>
+
+                <td>{{ message.failed_count }}</td>
+
+                <td>
+                    {{ message.created_at.strftime('%d %b %Y, %I:%M %p') if message.created_at else '-' }}
+                </td>
+            </tr>
+
+            {% else %}
+            <tr>
+                <td colspan="10" style="text-align:center;">
+                    No notifications have been created yet.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</div>
+
+{% endblock %}
