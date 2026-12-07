@@ -1542,5 +1542,73 @@ def predict_flood():
 
 
 
+# ==========================================
+# FLOOD PREDICTION HISTORY
+# ==========================================
+
+@app.route("/prediction-history")
+def prediction_history():
+
+    connection = get_db_connection()
+
+    if connection is None:
+        flash("Could not connect to the database.", "error")
+        return redirect(url_for("dashboard"))
+
+    try:
+        cursor = connection.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor
+        )
+
+        cursor.execute("""
+            SELECT
+                fp.prediction_id,
+                fp.predicted_risk,
+                fp.confidence,
+                fp.model_version,
+                fp.predicted_at,
+
+                er.reading_id,
+                er.rainfall_3h_mm,
+                er.rainfall_24h_mm,
+                er.river_level_m,
+                er.soil_moisture_pct,
+                er.temperature_c,
+                er.humidity_pct,
+
+                l.state,
+                l.district,
+                l.city_or_village,
+                l.area_name
+
+            FROM Flood_Predictions fp
+
+            JOIN Environmental_Readings er
+                ON fp.reading_id = er.reading_id
+
+            JOIN Locations l
+                ON er.location_id = l.location_id
+
+            ORDER BY fp.predicted_at DESC
+        """)
+
+        predictions = cursor.fetchall()
+
+        return render_template(
+            "prediction_history.html",
+            predictions=predictions
+        )
+
+    except Exception as error:
+        print("PREDICTION HISTORY ERROR:", repr(error))
+        flash("Could not load prediction history.", "error")
+        return redirect(url_for("dashboard"))
+
+    finally:
+        connection.close()
+
+
+
+
 if __name__ == "__main__":
     app.run(debug=True)

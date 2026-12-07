@@ -56,12 +56,20 @@
                     <span>📨</span>
                     Notifications
                 </a>
-                
+
                 <a href="{{ url_for('predict_flood') }}"
                     class="nav-link {% if request.endpoint == 'predict_flood' %}active{% endif %}">
                     <span>🤖</span>
                     Flood Prediction
                 </a>
+
+
+                <a href="{{ url_for('prediction_history') }}"
+                    class="nav-link {% if request.endpoint == 'prediction_history' %}active{% endif %}">
+                    <span>📊</span>
+                    Prediction History
+                </a>
+
             </nav>
 
             <div class="sidebar-footer">

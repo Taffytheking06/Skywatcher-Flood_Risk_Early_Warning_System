@@ -1,0 +1,111 @@
+
+{% extends "base.html" %}
+
+{% block title %}Prediction History{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1>Prediction History</h1>
+        <p>View previously generated flood risk predictions.</p>
+    </div>
+
+    <a href="{{ url_for('predict_flood') }}" class="btn btn-primary">
+        New Prediction
+    </a>
+</div>
+
+<div class="form-container">
+
+    <div class="form-section">
+        <h3>Previous Predictions</h3>
+
+        {% if predictions %}
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Location</th>
+                        <th>Risk Level</th>
+                        <th>Confidence</th>
+                        <th>River Level</th>
+                        <th>Rainfall (24h)</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for prediction in predictions %}
+
+                    <tr>
+                        <td>#{{ prediction.prediction_id }}</td>
+
+                        <td>
+                            <strong>{{ prediction.district }}</strong>,
+                            {{ prediction.state }}
+
+                            {% if prediction.city_or_village %}
+                            <br>
+                            <small>{{ prediction.city_or_village }}</small>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <span class="
+                                {% if prediction.predicted_risk == 'Critical' %}
+                                    risk-critical
+                                {% elif prediction.predicted_risk == 'High' %}
+                                    risk-high
+                                {% elif prediction.predicted_risk == 'Moderate' %}
+                                    risk-moderate
+                                {% else %}
+                                    risk-low
+                                {% endif %}
+                            ">
+                                {{ prediction.predicted_risk }}
+                            </span>
+                        </td>
+
+                        <td>{{ prediction.confidence }}%</td>
+
+                        <td>{{ prediction.river_level_m }} m</td>
+
+                        <td>{{ prediction.rainfall_24h_mm }} mm</td>
+
+                        <td>
+                            {{ prediction.predicted_at.strftime('%d %b %Y, %I:%M %p') }}
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% else %}
+
+        <div class="empty-state">
+            <h3>No Predictions Available</h3>
+            <p>Generate your first flood risk prediction to see it here.</p>
+
+            <a href="{{ url_for('predict_flood') }}" class="btn btn-primary">
+                Generate Prediction
+            </a>
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+<div class="form-actions">
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
+        Return to Dashboard
+    </a>
+</div>
+
+{% endblock %}
